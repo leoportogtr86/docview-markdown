@@ -1,0 +1,55 @@
+name: Publicar DocView no GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/configure-pages@v5
+      - name: Gerar o site estático
+        shell: bash
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @types/katex@0.16.8
+          cat > next.config.ts <<'EOF'
+          import type { NextConfig } from "next";
+          const config: NextConfig = { output: "export", basePath: "/docview-markdown", trailingSlash: true, images: { unoptimized: true }, typescript: { tsconfigPath: "tsconfig.pages.json" }, experimental: { cpus: 2 } };
+          export default config;
+          EOF
+          cat > tsconfig.pages.json <<'EOF'
+          {"extends":"./tsconfig.json","compilerOptions":{"allowImportingTsExtensions":true},"include":["next-env.d.ts","app/**/*.ts","app/**/*.tsx"],"exclude":["node_modules","build","db","worker","examples","tests"]}
+          EOF
+          sed -i 's@async function hydrate() {@async function hydrate() {\n      if (!container) return;@' app/advanced-markdown.tsx
+          sed -i 's@https://docview-markdown.leoporto.chatgpt.site@https://leoportogtr86.github.io/docview-markdown/@g; s@"/og.png"@"/docview-markdown/og.png"@g' app/layout.tsx
+          ./node_modules/.bin/next build --webpack
+          test -s out/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: out
+      - uses: actions/deploy-pages@v4
+        id: deployment
