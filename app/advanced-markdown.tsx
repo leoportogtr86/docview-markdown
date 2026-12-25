@@ -56,8 +56,13 @@ export function AdvancedMarkdownHydrator({ container, html }: AdvancedMarkdownPr
           host.classList.add("mermaid-rendered");
           host.setAttribute("aria-label", "Diagrama Mermaid");
         } catch {
+          if (cancelled) return;
+          const message = document.createElement("strong");
+          message.textContent = "Não foi possível renderizar este diagrama.";
+          const fallback = document.createElement("code");
+          fallback.textContent = code.textContent ?? "";
+          host.replaceChildren(message, fallback);
           host.classList.add("advanced-render-error");
-          host.innerHTML = `<strong>Não foi possível renderizar este diagrama.</strong><code>${code.textContent ?? ""}</code>`;
         }
       }
     }
